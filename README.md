@@ -43,7 +43,7 @@ This is the equivalence `lift6.canon` computes. The Proving Ground's Lean relati
    - Where several circuits differ only in table entries that no input can reach, their list keeps one of them and calls the others "twins".
    - Filling in those entries both ways and mirroring the circuits gives 22,338 classes for `000011`. That is the same set as ours: none is only in ours, none only in theirs.
    - Our encoder and solver generated every one of our circuit records, without their code or their list.
-   - The final comparison was not blind. We first compared the lists while one piece of our search was still running. At that point our 28,278 records (18,485 classes) were all in theirs, and 3,853 of their classes were not yet in ours. All 3,853 had the shape of the unfinished piece. We then stopped that piece and split it, and its children produced exactly those 3,853 classes. So the final comparison confirmed a prediction made before those children ran.
+   - The final comparison was not blind. We first compared the lists while one piece of our search was still running. At that point our 28,278 records (18,485 classes) were all in theirs, and 3,853 of their classes were not yet in ours. All 3,853 had the shape of the unfinished piece. We then stopped that piece and split it, and its children added exactly those 3,853 new classes, and none outside theirs. So the final comparison confirmed a prediction made before those children ran.
 
 ## How the certificate works
 
