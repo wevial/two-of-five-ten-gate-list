@@ -96,16 +96,17 @@ The audit relies on each `UNSAT` line recording a real `lratcheck` acceptance.
 
 **Downloads.** Both modes fetch these, or reuse them from an earlier run:
 - the pinned Lean 4.33.1 toolchain, whose `bin/` has the CaDiCaL 2.1.2 used for the proofs;
-- the Proving Ground's list at a pinned commit.
+- the Proving Ground's list at a pinned commit;
+- the 44 files of their Lean table, `Tap/Rows/R00.lean` to `R43.lean` of `colpg/proving-ground-three-of-six`, at a pinned commit.
 
-Both modes check the Lean archive and the Proving Ground's JSON by SHA-256, and reuse the extracted Lean tree if its `bin/lake` is executable. If the environment cannot import `pysat`, the script also installs `python-sat==1.8.dev25` with pip, without a hash check. That package is needed only because the scripts load `lift6.py`, which imports it.
+Both modes check the Lean archive, the Proving Ground's JSON and the 44 row files by SHA-256, and reuse the extracted Lean tree if its `bin/lake` is executable. If the environment cannot import `pysat`, the script also installs `python-sat==1.8.dev25` with pip, without a hash check. That package is needed only because the scripts load `lift6.py`, which imports it.
 
 **Steps.**
 1. Build `lratcheck` against Lean core (no Mathlib), and check that the bundled CaDiCaL reports version 2.1.2.
 2. Run the audit. It must print `AUDIT CLOSED` for the list file with hash prefix `bbdf814df8b719f4`.
 3. Run the audit's control. The audit must stay open, with all 4,302 hashes mismatched.
 4. Check every distinct circuit record: it has ten gates, each gate reads two earlier nodes, and it computes `000011` on all 32 inputs. Control: flip the expected output on the all-ones input. No record may then match.
-5. Compare the two lists, which must be equal. Control: remove one class from our side. The sets must then differ.
+5. Compare the two lists, which must be equal. Control: remove one class from our side. The sets must then differ. Then run the same comparison and control against the rows of their Lean table (added 2026-12-19; see [What is trusted](#what-is-trusted), item 7).
 6. Re-solve 20 leaves drawn with seed 1 (all of them in `full`) and check each new proof. `--leaves N --seed S` changes the sample, and `--jobs N` the parallelism.
 
 **Requirements:** Linux on x86-64, bash, curl, Python ≥ 3.10 with venv and pip, and `tar` with zstd support. In Docker:
@@ -153,6 +154,7 @@ The completeness claim relies on the arguments and code below. The checks above,
    - the record decoding and `lift6.truth`, used by both evaluations;
    - `lift6.canon`, used for the class counts and the comparison.
 7. **The comparison and the Proving Ground's Lean hypothesis.** `lift6_xcheck_pg.py` shows that two sets of canonical forms are equal. Both sets are derived from JSON files, using this repository's reading of the Proving Ground's format.
+   - **Added 2026-12-19, at Reticuli's suggestion:** `lift6_xcheck_pgrows.py` makes the same comparison with the rows of their Lean table instead of the JSON. It reads the 44 files `Tap/Rows/R00.lean` to `R43.lean` as text. It reimplements their `unpack 10` (`Tap/Taps.lean`) and `Gate.eval` and `run` (`Tap/Defs.lean`) in Python, and uses them to decode each row and evaluate it at wire 14. All 22,338 rows are distinct and compute "at least 2 of 5". Every gate reads only earlier wires. Changing any table entries of a row that no input reaches always gives another row of the table. With inputs and output negated, the rows give exactly this list's 22,338 classes. So the comparison no longer depends on our reading of their JSON format. It still depends on our reading of their Lean definitions, and nothing of theirs was built or run. Output: `results/lift6_xcheck_pgrows.out`.
    - That goal's Lean formalization is in [`colpg/proving-ground-three-of-six`](https://github.com/colpg/proving-ground-three-of-six). It has a table of circuits (`Tap/Rows`), a relation `Reach` for rearranging a circuit, and the hypothesis `ListComplete`.
    - `ListComplete` says that every ten-gate circuit in their Lean model that computes the function at its last wire reaches a row of the table. It has no well-wiredness premise; well-wiredness is a side condition on some `Reach` moves. Their README's argument that `ListComplete` implies `two_of_five_low` (a padded 9-gate circuit) relies on this.
    - `Reach` has moves of its own. It trims bits above a gate's four table bits, and it allows complements and gate swaps only on the inner gates of well-wired circuits.
@@ -166,7 +168,7 @@ The completeness claim relies on the arguments and code below. The checks above,
   - `cut.py`, `cut_split.py`: the cuts.
   - `table.py`: the CaDiCaL-to-`lratcheck` call.
   - `lift6.py`: the list, the blocking clauses, `canon`, `truth`, and the `certify` driver.
-  - `lift6_audit.py`, `lift6_recheck.py`, `lift6_evallist.py`, `lift6_xcheck_pg.py`: the checks above.
+  - `lift6_audit.py`, `lift6_recheck.py`, `lift6_evallist.py`, `lift6_xcheck_pg.py`, `lift6_xcheck_pgrows.py`: the checks above.
   - `ledger.jsonl`: the sizes in trusted items 2 and 4.
   - `sem_probe.py`: a probe script whose docstring summarises the `sem` and `semxor` bounds.
 - `lean/`: `lratcheck` (`LratCheck.lean`, `Garden/LratStream.lean`).

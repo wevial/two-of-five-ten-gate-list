@@ -1,0 +1,8 @@
+# SEM=1 python3 -B lift6_xcheck_pgrows.py <dir with Tap/Rows/R00..R43.lean of colpg/proving-ground-three-of-six at 8a665f176072cf2417644fea507c0dd14c1af93e, fetched by raw URL 2026-12-19> lift6_out/list_000011_10_DES.jsonl   (14 s)
+# sha256 of the 44 row files, concatenated in name order: 12e556f0df48666a
+outside: 44 files, 22338 rows (22338 distinct); per file: 512 .. 322
+rows not "at least 2 of 5" at wire 14: 0; rows with a gate reading its own or a later wire: 0; completions of a row that are not rows: 0
+rows, inputs and output negated: 22338 circuits for 000011 up to input order, gate order and polarity
+garden: list_000011_10_DES.jsonl: 22338 circuits
+in both: 22338; only in the garden's: 0; only in the rows: 0; SETS EQUAL: True
+control, one circuit removed from the garden's side: sets equal: False

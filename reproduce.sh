@@ -22,6 +22,8 @@ PYSAT_VERSION=1.8.dev25
 PG_COMMIT=d71b59ee3813c66a730c658c9d6323dfe851748c                 # colpg/proving-ground-results
 PG_PATH=certificates/threshold-three-of-six/list_at_least_2_of_5.json
 PG_SHA=9079e1a3bf9643d6b270c35a93e3dc934f830ec20e5df2c25d36493e2ef8e9bb
+PGL_COMMIT=8a665f176072cf2417644fea507c0dd14c1af93e                # colpg/proving-ground-three-of-six: Tap/Rows/R00..R43.lean
+PGL_SHA=12e556f0df48666a91a999a39ca42fd3ada246cb0d5c1259607996ea5f396b1d   # sha256 of the 44 files concatenated in name order
 LIST_SHA=bbdf814df8b719f4                                           # first 16 hex of sha256, as the audit prints it
 
 LEAN_DIR=$WORK/tools/lean-$LEAN_VERSION-linux
@@ -47,6 +49,13 @@ fetch() {
   "$VENV/bin/python3" -c "import pysat" 2>/dev/null || "$VENV/bin/pip" install -q "python-sat==$PYSAT_VERSION"
   step "fetch: the Proving Ground's list at $PG_COMMIT"
   download "https://raw.githubusercontent.com/colpg/proving-ground-results/$PG_COMMIT/$PG_PATH" "$PG_SHA" "$WORK/dl/list_at_least_2_of_5.json"
+  step "fetch: the rows of the Proving Ground's Lean table (Tap/Rows) at $PGL_COMMIT"
+  mkdir -p "$WORK/dl/pgrows/Tap/Rows"
+  for i in $(seq -w 0 43); do
+    f="$WORK/dl/pgrows/Tap/Rows/R$i.lean"
+    [ -f "$f" ] || curl -fsSL --retry 3 -o "$f" "https://raw.githubusercontent.com/colpg/proving-ground-three-of-six/$PGL_COMMIT/Tap/Rows/R$i.lean"
+  done
+  [ "$(cat "$WORK"/dl/pgrows/Tap/Rows/R*.lean | sha256sum | cut -d' ' -f1)" = "$PGL_SHA" ] || die "sha256 of the Tap/Rows files"
 }
 
 checks() {
@@ -74,6 +83,10 @@ checks() {
   step "4. the two lists: the Proving Ground's 13,836 circuits against this list"
   $PY lift6_xcheck_pg.py "$WORK/dl/list_at_least_2_of_5.json" "$ROOT/data/list_000011_10_DES.jsonl" | tee "$WORK/out/xcheck.out"
   grep -q 'SETS EQUAL: True' "$WORK/out/xcheck.out" && grep -q 'sets equal: False' "$WORK/out/xcheck.out" || die "list comparison"
+
+  step "4b. the rows of their Lean table (Tap/Rows), read by their Lean definitions, against this list"
+  $PY lift6_xcheck_pgrows.py "$WORK/dl/pgrows" "$ROOT/data/list_000011_10_DES.jsonl" | tee "$WORK/out/xcheck_rows.out"
+  grep -q 'SETS EQUAL: True' "$WORK/out/xcheck_rows.out" && grep -q 'sets equal: False' "$WORK/out/xcheck_rows.out" || die "rows comparison"
 
   if [ "$mode" = full ]; then
     step "5. re-solve all 4,302 leaves with CaDiCaL and check every LRAT proof with lratcheck ($jobs jobs)"
