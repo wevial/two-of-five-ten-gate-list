@@ -4,7 +4,7 @@
 #
 #   ./reproduce.sh fetch     download the pinned Lean toolchain (it ships CaDiCaL), python-sat, and the outside list
 #   ./reproduce.sh quick     fetch if needed; build lratcheck; audit the certificate and its control; compare the
-#                            two lists; re-solve a seeded sample of leaves and re-check their LRAT proofs
+#                            two lists; evaluate the list; re-solve a seeded sample of leaves and re-check their proofs
 #   ./reproduce.sh full      the same, then re-solve every one of the 4,302 leaves (about 21 CPU-hours)
 #
 # Options after the mode: --leaves N (quick: sample size, default 20), --seed S (default 1), --jobs N (default: cores - 1, at most one per 2 GB of memory).
@@ -67,15 +67,19 @@ checks() {
   CONTROL=1 $PY lift6_audit.py $A | tee "$WORK/out/audit_control.out"
   grep -q '4302 bad lines' "$WORK/out/audit_control.out" && grep -q '^AUDIT NOT closed' "$WORK/out/audit_control.out" || die "control"
 
-  step "3. the two lists: the Proving Ground's 13,836 circuits against this list"
+  step "3. every listed circuit evaluated on all 32 inputs (no encoder); control: a wrong vector must match none"
+  $PY lift6_evallist.py 000011 10 "$ROOT/data/list_000011_10_DES.jsonl" | tee "$WORK/out/evallist.out"
+  grep -q '^EVAL PASSED' "$WORK/out/evallist.out" || die "evaluation of the list"
+
+  step "4. the two lists: the Proving Ground's 13,836 circuits against this list"
   $PY lift6_xcheck_pg.py "$WORK/dl/list_at_least_2_of_5.json" "$ROOT/data/list_000011_10_DES.jsonl" | tee "$WORK/out/xcheck.out"
   grep -q 'SETS EQUAL: True' "$WORK/out/xcheck.out" && grep -q 'sets equal: False' "$WORK/out/xcheck.out" || die "list comparison"
 
   if [ "$mode" = full ]; then
-    step "4. re-solve all 4,302 leaves with CaDiCaL and check every LRAT proof with lratcheck ($jobs jobs)"
+    step "5. re-solve all 4,302 leaves with CaDiCaL and check every LRAT proof with lratcheck ($jobs jobs)"
     $PY lift6_recheck.py $A all "$jobs" | tee "$WORK/out/recheck_all.out"
   else
-    step "4. re-solve $leaves leaves drawn with seed $seed and check their LRAT proofs with lratcheck ($jobs jobs)"
+    step "5. re-solve $leaves leaves drawn with seed $seed and check their LRAT proofs with lratcheck ($jobs jobs)"
     $PY lift6_recheck.py $A "sample:$leaves:$seed" "$jobs" | tee "$WORK/out/recheck_sample.out"
   fi
   grep -q '^RECHECK PASSED' "$WORK/out"/recheck_*.out || die "recheck"

@@ -1,0 +1,4 @@
+# lift6_evallist 000011 r=10 list_000011_10_DES.jsonl: 38761 records, 38308 distinct models, 22338 classes under canon
+models computing 000011 on all 32 inputs with 10 well-formed gates: 38308 of 38308
+control, the same against the vector with its last entry flipped: 0 of 38308 match
+EVAL PASSED
