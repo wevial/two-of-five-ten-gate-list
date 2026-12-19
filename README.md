@@ -126,6 +126,8 @@ The completeness claim relies on the arguments and code below. The checks above,
    - `allin`: every input is read;
    - `order`, `first01`, `symin`: a canonical gate order, first gate and input order;
    - the first gate's table is not (0, 1, 0, 0) in `(t00, t01, t10, t11)` order, that is, not "(not x_j) and x_k". This clause is added in `split.py` and argued with `symin` in `encode`'s docstring.
+
+   The soundness of `order`, `first01`, `symin` and the table clause is also proved in Lean in the research repository (`Garden/SymCanon.lean`, theorem `canonical`, for circuits of the shape the CNF uses). That file is not in this package, and the match between its statements and the CNF's clauses is read by eye.
 2. **Every 10-gate circuit for `000011` is minimum.** This is what justifies `sym` and `distinct`, and it lets the argument for cut E assume distinct gate keys.
    - It rests on the rows `r = 1` to `r = 9` for `000011` in `circuits/sym6/ledger.jsonl`, all `UNSAT`, from an earlier run of the same pipeline (2026-11-17).
    - All nine rows are needed. Under `sym`, an `UNSAT` at r rules out only circuits without dead or degenerate gates. A smaller circuit padded to r gates is ruled out by the row for its own size.
@@ -137,6 +139,7 @@ The completeness claim relies on the arguments and code below. The checks above,
    - The other cuts in that file (A, B, C) rewire circuits, would lose some, and are not used.
 4. **The bound clauses `elim`, `elim2`, `sem` and `semxor`** (`optimal_circuit.encode`, summarised in `sem_probe.py`).
    - They say that a circuit with some inputs fixed to constants still has at least as many working gates as the size of the function that is left. For `semxor`, two inputs are set to be each other's complement instead.
+   - The inequality behind them is proved in Lean in the research repository (`Garden/GateElim.lean`, theorem `sem_bound`), in a bare B2 model; that file is not in this package. Not proved there: that the CNF's clauses state it (read by eye), that `elim`/`elim2`'s syntactic counts count only redundant gates (argued in `encode`'s docstring), and the lower bounds themselves.
    - They use the sizes of `000011`'s restrictions to 2, 3 and 4 inputs, read from `ledger.jsonl`. Those sizes come from the same pipeline and agree with Knuth's values for symmetric functions on up to four inputs. `reproduce.sh` does not re-check them.
 5. **`lratcheck` beyond its proved core.** Lean's kernel checks `runChunks_sound` (`Garden/LratStream.lean`). It says: if the pure function `runChunks (CNF.convertLRAT cnf) cs` returns `.success` for some list `cs` of chunks of proof actions, then `cnf` is unsatisfiable. Applying that to a run of the executable relies on three trusted pieces:
    - the DIMACS parser that produces `cnf` from the file (each run compares its output with the formula text via `--dump-cnf`);
