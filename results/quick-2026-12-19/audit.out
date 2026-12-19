@@ -1,0 +1,5 @@
+# lift6_audit 000011 r=10 cuts DES_sem: 208971 clauses of base + cuts, 38308 models in list_000011_10_DES.jsonl (sha256 bbdf814df8b719f4), 1260 cubes at depth 3
+cert_000011_10_DES.jsonl: 4412 lines; sha matches: 4302 UNSAT, 0 TIMEOUT, 0 SAT; 0 bad lines
+UNSAT lines by number of blocking clauses in their formula: {28278: 1340, 38308: 2962}; CPU on the matching lines 21.04 h
+cover: 4302 certified leaves used (by depth {3: 1159, 4: 2819, 5: 324}), 0 cubes open
+AUDIT CLOSED: the list is complete (every model of base + cuts is listed), given the lines are honest [3s]

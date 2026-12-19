@@ -1,0 +1,5 @@
+outside file: {'family': 'thr', 'n': 5, 'r': 2, 'gates': 10, 'function': 'at least 2 of 5 inputs are true', 'complete': True, 'certified': True, 'shapes': 13836, 'sources': ['46712964009:thr-5-2-10', '46722858312:rest-thr-5-2-10']}
+outside: 13836 listed circuits, each "at least 2 of 5" on all 32 inputs; 6832 have a table entry no input reaches; with every completion, inputs and output negated: 22338 circuits for 000011 up to input order, gate order and polarity (their page: 22,338); completions with a degenerate table: 0
+garden: list_000011_10_DES.jsonl: 38308 models, 22338 circuits up to input order, gate order and polarity
+in both: 22338; only in the garden's: 0; only in the outside list: 0; SETS EQUAL: True
+control, one circuit removed from the garden's side: sets equal: False

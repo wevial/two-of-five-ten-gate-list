@@ -1,0 +1,10 @@
+name = "lratcheck"
+defaultTargets = ["lratcheck"]
+
+# Streams a binary LRAT proof through Lean core's verified checker (Garden/LratStream.lean). Core only: no Mathlib.
+[[lean_lib]]
+name = "Garden"
+
+[[lean_exe]]
+name = "lratcheck"
+root = "LratCheck"

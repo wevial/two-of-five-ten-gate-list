@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# reproduce.sh: check the certificate that the list of 10-gate circuits for 000011 ("at least 4 of 5", the mirror of
+# "at least 2 of 5") is complete, and that it equals the Proving Ground's list. See README.md.
+#
+#   ./reproduce.sh fetch     download the pinned Lean toolchain (it ships CaDiCaL), python-sat, and the outside list
+#   ./reproduce.sh quick     fetch if needed; build lratcheck; audit the certificate and its control; compare the
+#                            two lists; re-solve a seeded sample of leaves and re-check their LRAT proofs
+#   ./reproduce.sh full      the same, then re-solve every one of the 4,302 leaves (about 21 CPU-hours)
+#
+# Options after the mode: --leaves N (quick: sample size, default 20), --seed S (default 1), --jobs N (default: cores - 1, at most one per 2 GB of memory).
+# Needs: Linux on x86-64, bash, curl, python3 >= 3.10 with venv and pip, tar, zstd.
+# Work files go to $TFL_WORK (default ./work), about 1.5 GB.
+set -euo pipefail
+cd "$(dirname "$0")"
+ROOT=$PWD
+WORK=${TFL_WORK:-$ROOT/work}
+
+LEAN_VERSION=4.33.1
+LEAN_ASSET=lean-4.33.1-linux.tar.zst
+LEAN_SHA=890afd185370f85666025b883914ab4f4b339136f8c96167b69cfb62aecaf235
+PYSAT_VERSION=1.8.dev25
+PG_COMMIT=d71b59ee3813c66a730c658c9d6323dfe851748c                 # colpg/proving-ground-results
+PG_PATH=certificates/threshold-three-of-six/list_at_least_2_of_5.json
+PG_SHA=9079e1a3bf9643d6b270c35a93e3dc934f830ec20e5df2c25d36493e2ef8e9bb
+LIST_SHA=bbdf814df8b719f4                                           # first 16 hex of sha256, as the audit prints it
+
+LEAN_DIR=$WORK/tools/lean-$LEAN_VERSION-linux
+VENV=$WORK/venv
+T0=$(date +%s)
+step() { printf '\n== [%s, +%ds] %s\n' "$(date -u +%H:%M:%S)" "$(( $(date +%s) - T0 ))" "$*"; }
+die() { echo "FAILED: $*" >&2; exit 1; }
+download() {   # url sha256 dest
+  if [ -f "$3" ] && [ "$(sha256sum "$3" | cut -d' ' -f1)" = "$2" ]; then return; fi
+  curl -fsSL --retry 3 -o "$3.part" "$1"
+  [ "$(sha256sum "$3.part" | cut -d' ' -f1)" = "$2" ] || die "sha256 of $1"
+  mv "$3.part" "$3"
+}
+
+fetch() {
+  [ "$(uname -s)/$(uname -m)" = Linux/x86_64 ] || die "tested on Linux x86-64 only (elsewhere: the Docker line in README.md)"
+  mkdir -p "$WORK/dl" "$WORK/tools"
+  step "fetch: Lean $LEAN_VERSION ($LEAN_ASSET; its bin/ has the CaDiCaL that made the proofs)"
+  download "https://github.com/leanprover/lean4/releases/download/v$LEAN_VERSION/$LEAN_ASSET" "$LEAN_SHA" "$WORK/dl/$LEAN_ASSET"
+  [ -x "$LEAN_DIR/bin/lake" ] || tar --zstd -xf "$WORK/dl/$LEAN_ASSET" -C "$WORK/tools"
+  step "fetch: python-sat $PYSAT_VERSION into $VENV"
+  [ -x "$VENV/bin/python3" ] || python3 -m venv "$VENV"
+  "$VENV/bin/python3" -c "import pysat" 2>/dev/null || "$VENV/bin/pip" install -q "python-sat==$PYSAT_VERSION"
+  step "fetch: the Proving Ground's list at $PG_COMMIT"
+  download "https://raw.githubusercontent.com/colpg/proving-ground-results/$PG_COMMIT/$PG_PATH" "$PG_SHA" "$WORK/dl/list_at_least_2_of_5.json"
+}
+
+checks() {
+  local leaves=$1 seed=$2 jobs=$3 mode=$4
+  step "build lratcheck (Lean core only)"
+  (cd lean && PATH=$LEAN_DIR/bin:$PATH lake build lratcheck 2>&1 | tail -2)
+  export LRATCHECK=$ROOT/lean/.lake/build/bin/lratcheck CADICAL=$LEAN_DIR/bin/cadical SEM=1
+  "$CADICAL" --version | grep -q '^2\.1\.2' || die "expected CaDiCaL 2.1.2 from the Lean toolchain"
+  local PY="$VENV/bin/python3 -B" A="000011 10 D,E,S $ROOT/data/list_000011_10_DES.jsonl 3 $ROOT/data/cert_000011_10_DES.jsonl"
+  mkdir -p "$WORK/out"; cd circuits/sym6
+
+  step "1. audit: every UNSAT line's formula rebuilt and matched to its sha256; the leaves cover the search"
+  $PY lift6_audit.py $A | tee "$WORK/out/audit.out"
+  grep -q "sha256 $LIST_SHA" "$WORK/out/audit.out" || die "the list file is not the one certified"
+  grep -q '^AUDIT CLOSED' "$WORK/out/audit.out" || die "audit not closed"
+
+  step "2. control: the same audit with every cube's last unit negated must match no line"
+  CONTROL=1 $PY lift6_audit.py $A | tee "$WORK/out/audit_control.out"
+  grep -q '4302 bad lines' "$WORK/out/audit_control.out" && grep -q '^AUDIT NOT closed' "$WORK/out/audit_control.out" || die "control"
+
+  step "3. the two lists: the Proving Ground's 13,836 circuits against this list"
+  $PY lift6_xcheck_pg.py "$WORK/dl/list_at_least_2_of_5.json" "$ROOT/data/list_000011_10_DES.jsonl" | tee "$WORK/out/xcheck.out"
+  grep -q 'SETS EQUAL: True' "$WORK/out/xcheck.out" && grep -q 'sets equal: False' "$WORK/out/xcheck.out" || die "list comparison"
+
+  if [ "$mode" = full ]; then
+    step "4. re-solve all 4,302 leaves with CaDiCaL and check every LRAT proof with lratcheck ($jobs jobs)"
+    $PY lift6_recheck.py $A all "$jobs" | tee "$WORK/out/recheck_all.out"
+  else
+    step "4. re-solve $leaves leaves drawn with seed $seed and check their LRAT proofs with lratcheck ($jobs jobs)"
+    $PY lift6_recheck.py $A "sample:$leaves:$seed" "$jobs" | tee "$WORK/out/recheck_sample.out"
+  fi
+  grep -q '^RECHECK PASSED' "$WORK/out"/recheck_*.out || die "recheck"
+  step "PASSED ($mode). Outputs in $WORK/out"
+}
+
+MODE=${1:-quick}; shift || true
+default_jobs() {   # cores - 1, within a cgroup CPU quota and at most one job per 2 GB of the memory limit
+  local c m q p
+  c=$(nproc); [ -r /sys/fs/cgroup/cpu.max ] && read -r q p < /sys/fs/cgroup/cpu.max && [ "$q" != max ] && c=$(( q / p < c ? q / p : c ))
+  m=$(awk '/MemAvailable/ {print int($2 / 2097152)}' /proc/meminfo)
+  [ -r /sys/fs/cgroup/memory.max ] && q=$(cat /sys/fs/cgroup/memory.max) && [ "$q" != max ] && m=$(( q / 2147483648 < m ? q / 2147483648 : m ))
+  c=$(( c > 1 ? c - 1 : 1 )); [ "$m" -lt "$c" ] && c=$m; echo $(( c > 0 ? c : 1 ))
+}
+LEAVES=20 SEED=1 JOBS=$(default_jobs)
+while [ $# -gt 0 ]; do case $1 in
+  --leaves) LEAVES=$2; shift 2 ;; --seed) SEED=$2; shift 2 ;; --jobs) JOBS=$2; shift 2 ;;
+  *) die "unknown option $1" ;; esac; done
+case $MODE in
+  fetch) fetch ;;
+  quick|full) fetch; checks "$LEAVES" "$SEED" "$JOBS" "$MODE" ;;
+  *) die "usage: ./reproduce.sh fetch|quick|full [--leaves N] [--seed S] [--jobs N]" ;;
+esac
