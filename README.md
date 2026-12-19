@@ -37,13 +37,13 @@ This is the equivalence `lift6.canon` computes. The Proving Ground's Lean relati
      - `neg` says whether the output is the last gate negated.
    - **Counts.** The file holds 38,761 circuit records. 38,308 of them are distinct, in 22,338 classes under the moves above.
    - **Read every line**, including the 110 with `"done": false`. Those are pieces that were split later, and circuits found before the split are written there. 37 distinct records, in 7 classes, appear only on such lines. `lift6.circuits` reads the file this way and removes duplicates.
-   - **One hand-written line.** The split line for piece `[0, 0, 11]` was written by hand when a run on that piece was stopped, and its `note` says so. The certificate uses split lines only as directions, so it does not depend on this line being right.
+   - **One hand-written line.** The split line for piece `[0, 0, 11]` was written by hand when a run on that piece was stopped, and its `note` says so. It contains no circuits. The matching line of the certificate tells the audit to descend into that piece's children, each of which must then close with its own `UNSAT` line.
 2. **`data/cert_000011_10_DES.jsonl`: a certificate that the list is complete.** It has 4,412 lines. 110 of them mark pieces that were split further. The other 4,302 are leaves, each proved to contain no circuit missing from the list (below).
 3. **The same list as the Proving Ground's.** On 2026-12-02 `colpg/proving-ground-results` published a certified list of 13,836 circuits for "at least 2 of 5".
    - Where several circuits differ only in table entries that no input can reach, their list keeps one of them and calls the others "twins".
    - Filling in those entries both ways and mirroring the circuits gives 22,338 classes for `000011`. That is the same set as ours: none is only in ours, none only in theirs.
    - Our encoder and solver generated every one of our circuit records, without their code or their list.
-   - The final comparison was not blind. We first compared the lists while one piece of our search was still running. At that point our 28,278 records (18,485 classes) were all in theirs, and 3,853 of their classes were not yet in ours. All 3,853 had the shape of the unfinished piece. When that piece finished, it produced exactly those 3,853. The final comparison confirmed a prediction made before the last piece ran.
+   - The final comparison was not blind. We first compared the lists while one piece of our search was still running. At that point our 28,278 records (18,485 classes) were all in theirs, and 3,853 of their classes were not yet in ours. All 3,853 had the shape of the unfinished piece. We then stopped that piece and split it, and its children produced exactly those 3,853 classes. So the final comparison confirmed a prediction made before those children ran.
 
 ## How the certificate works
 
@@ -72,7 +72,7 @@ Each piece is the whole formula plus unit clauses fixing those choices.
 
 Neither the proofs nor the DIMACS files are stored; both can be made again.
 
-1,340 leaves were proved while the list was still growing, with only its first 28,278 records blocked. Those formulas are subsets of the final ones, so their unsatisfiability carries over.
+1,340 leaves were proved while the list was still growing: the checked formula blocked only the first 28,278 distinct records, in file order. Adding the remaining blocking clauses keeps a formula unsatisfiable, so these leaves still count.
 
 The recorded `UNSAT` leaf runs of 2026-12-18 total 21.04 CPU-hours of CaDiCaL and `lratcheck`, on Google Colab machines and a Linux server. The median leaf took 2.2 CPU-seconds, and the largest about 26 CPU-minutes. Runs lost when a machine was reclaimed are not counted.
 
@@ -98,7 +98,7 @@ The audit relies on each `UNSAT` line recording a real `lratcheck` acceptance.
 - the pinned Lean 4.33.1 toolchain, whose `bin/` has the CaDiCaL 2.1.2 used for the proofs;
 - the Proving Ground's list at a pinned commit.
 
-Both are checked by SHA-256. If the environment cannot import `pysat`, the script also installs `python-sat==1.8.dev25` with pip, without a hash check. That package is needed only because the scripts load `lift6.py`, which imports it.
+Both modes check the Lean archive and the Proving Ground's JSON by SHA-256, and reuse the extracted Lean tree if its `bin/lake` is executable. If the environment cannot import `pysat`, the script also installs `python-sat==1.8.dev25` with pip, without a hash check. That package is needed only because the scripts load `lift6.py`, which imports it.
 
 **Steps.**
 1. Build `lratcheck` against Lean core (no Mathlib), and check that the bundled CaDiCaL reports version 2.1.2.
@@ -131,7 +131,7 @@ The completeness claim relies on the arguments and code below. The checks above,
    - All nine rows are needed. Under `sym`, an `UNSAT` at r rules out only circuits without dead or degenerate gates. A smaller circuit padded to r gates is ruled out by the row for its own size.
    - The result agrees with Knuth's table. `reproduce.sh` does not re-check it.
 3. **The cuts D, E and S** (`circuits/sym6/cut.py`, docstring).
-   - Within each minimum circuit's class, take the renaming and relisting whose sequence of gate keys is lexicographically least, using `cut.py`'s table ranks (which differ from `lift6.canon`'s order).
+   - Within each minimum circuit's class, first normalize every gate to `t00 = 0`, compensating in its readers or in the output sign. Then take the input renaming and topological relisting whose sequence of gate keys is lexicographically least, using `cut.py`'s table ranks (which differ from `lift6.canon`'s order).
    - The prose argument is that this one copy satisfies D, E and S together with `order`, `first01`, `symin` and the first-table clause.
    - None of these clauses rewires a circuit or changes an unreachable table entry. So circuits that differ by rewiring or by unreachable entries ("twins") stay separate on the list.
    - The other cuts in that file (A, B, C) rewire circuits, would lose some, and are not used.
@@ -151,7 +151,7 @@ The completeness claim relies on the arguments and code below. The checks above,
    - `lift6.canon`, used for the class counts and the comparison.
 7. **The comparison and the Proving Ground's Lean hypothesis.** `lift6_xcheck_pg.py` shows that two sets of canonical forms are equal. Both sets are derived from JSON files, using this repository's reading of the Proving Ground's format.
    - That goal's Lean formalization is in [`colpg/proving-ground-three-of-six`](https://github.com/colpg/proving-ground-three-of-six). It has a table of circuits (`Tap/Rows`), a relation `Reach` for rearranging a circuit, and the hypothesis `ListComplete`.
-   - `ListComplete` says that every ten-gate circuit in their Lean model that computes the function at its last wire reaches a row of the table.
+   - `ListComplete` says that every ten-gate circuit in their Lean model that computes the function at its last wire reaches a row of the table. It has no well-wiredness premise; well-wiredness is a side condition on some `Reach` moves. Their README's argument that `ListComplete` implies `two_of_five_low` (a padded 9-gate circuit) relies on this.
    - `Reach` has moves of its own. It trims bits above a gate's four table bits, and it allows complements and gate swaps only on the inner gates of well-wired circuits.
    - Turning this package into a proof of `ListComplete` would need a Lean argument covering their whole circuit domain, a translation between the two representations, and a `Reach` witness to a table row. None of that is here. For `ListComplete`, this package is evidence only.
 
