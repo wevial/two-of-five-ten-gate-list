@@ -1,0 +1,6 @@
+000011 at 10 gates -> 0000110 with x_v = 0: 38308 circuits, 108588384 splices tried, 0 compute the target [732s]
+000110 at 10 gates -> 0000110 with x_v = 1: 119 circuits, 326214 splices tried, 0 compute the target [3s]
+001001 at 10 gates -> 0001001 with x_v = 1: 11599 circuits, 31656078 splices tried, 0 compute the target [213s]
+000010 at 10 gates -> 1000010 with x_v = 1: 50426 circuits, 143361396 splices tried, 0 compute the target [917s]
+001001 at 10 gates -> 1001001 with x_v = 1: 11599 circuits, 31656078 splices tried, 19408 compute the target [217s]
+  19408 splices are 237 circuits up to input order, gate order and polarity

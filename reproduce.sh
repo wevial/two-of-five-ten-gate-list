@@ -6,6 +6,9 @@
 #   ./reproduce.sh quick     fetch if needed; build lratcheck; audit the certificate and its control; compare the
 #                            two lists; evaluate the list; re-solve a seeded sample of leaves and re-check their proofs
 #   ./reproduce.sh full      the same, then re-solve every one of the 4,302 leaves (about 21 CPU-hours)
+#   ./reproduce.sh splices   fetch if needed; evaluate the four other 10-gate lists in data/; compare the two MOD3 lists;
+#                            splice two gates into the lists toward 0000110, 0001001 and 1000010, with a control that
+#                            must find splices (five jobs at once, about 16 min on four cores; uncertified lists, see README "Other lists")
 #
 # Options after the mode: --leaves N (quick: sample size, default 20), --seed S (default 1), --jobs N (default: cores - 1, at most one per 2 GB of memory).
 # Needs: Linux on x86-64, bash, curl, python3 >= 3.10 with venv and pip, tar, zstd.
@@ -99,6 +102,47 @@ checks() {
   step "PASSED ($mode). Outputs in $WORK/out"
 }
 
+need() { grep -qF -- "$2" "$1" || die "expected in $(basename "$1"): $2"; }
+splices() {
+  local PY="$VENV/bin/python3 -B" D=$ROOT/data O=$WORK/out
+  export SEM=1
+  mkdir -p "$O"; rm -f "$O"/splice_*.out "$O"/splices.out "$O"/mirror.out "$O"/evallist_*.out; cd circuits/sym6
+  step "6. the four other lists: pinned hashes; every record evaluated on all 32 inputs; control: a wrong vector must match none"
+  (cd "$D" && sha256sum -c --quiet) <<'SUMS' || die "a list file is not the published one"
+b21135ec43cc025d68cd0ce0bb4cad8908880bb09085bbf7ff1657691b240611  list_000110_10_DES.jsonl
+3afd9f3dd7a236d029052842ca2622a7c7d44f0fda543c8f389f204780c0b1ea  list_000010_10_DES.jsonl
+aa2536dc2b72f641f34100d82e3695d9d172a6ed75ed45eba70bb530534d61c0  list_001001_10_mod3.jsonl
+33c26d122db23e20d327054d7c78f349309835568877d570ca3c88f07bd7a5f5  list_100100_10_mod3.jsonl
+SUMS
+  local x f
+  for x in "000110 list_000110_10_DES 128 119 72" "000010 list_000010_10_DES 51400 50426 26550" \
+           "001001 list_001001_10_mod3 11599 11599 668" "100100 list_100100_10_mod3 11599 11599 668"; do
+    set -- $x; f=$O/evallist_$1.out
+    $PY lift6_evallist.py "$1" 10 "$D/$2.jsonl" | tee "$f"
+    need "$f" "$2.jsonl: $3 records, $4 distinct models, $5 classes under canon"
+    need "$f" "EVAL PASSED"
+  done
+  step "7. the two MOD3 lists: 100100's circuits with every input negated against 001001's"
+  $PY lift6.py mirror 5 100100 "$D/list_100100_10_mod3.jsonl" "$D/list_001001_10_mod3.jsonl" | tee "$O/mirror.out"
+  need "$O/mirror.out" "in both 668, only in the mirrored first 0, only in the second 0; sets equal: True ["
+  need "$O/mirror.out" "control, one circuit of the first removed: only in the second 1; sets equal: False"
+  step "8. five splice runs at once: four must compute nothing, the control 1001001 must be computed by 19,408"
+  local pids=() t
+  for t in "0000110 0 list_000011_10_DES" "0000110 1 list_000110_10_DES" "0001001 1 list_001001_10_mod3" \
+           "1000010 1 list_000010_10_DES" "1001001 1 list_001001_10_mod3"; do
+    set -- $t
+    $PY lift6.py splice "$1" "$2" "$D/$3.jsonl" > "$O/splice_$1_$2_$3.out" 2>&1 & pids+=($!)
+  done
+  for t in "${pids[@]}"; do wait "$t" || die "a splice run failed"; done
+  cat "$O"/splice_*.out | tee "$O/splices.out"
+  need "$O/splice_0000110_0_list_000011_10_DES.out" "000011 at 10 gates -> 0000110 with x_v = 0: 38308 circuits, 108588384 splices tried, 0 compute the target ["
+  need "$O/splice_0000110_1_list_000110_10_DES.out" "000110 at 10 gates -> 0000110 with x_v = 1: 119 circuits, 326214 splices tried, 0 compute the target ["
+  need "$O/splice_0001001_1_list_001001_10_mod3.out" "001001 at 10 gates -> 0001001 with x_v = 1: 11599 circuits, 31656078 splices tried, 0 compute the target ["
+  need "$O/splice_1000010_1_list_000010_10_DES.out" "000010 at 10 gates -> 1000010 with x_v = 1: 50426 circuits, 143361396 splices tried, 0 compute the target ["
+  need "$O/splice_1001001_1_list_001001_10_mod3.out" "001001 at 10 gates -> 1001001 with x_v = 1: 11599 circuits, 31656078 splices tried, 19408 compute the target ["
+  step "PASSED (splices). Outputs in $O"
+}
+
 MODE=${1:-quick}; shift || true
 default_jobs() {   # cores - 1, within a cgroup CPU quota and at most one job per 2 GB of the memory limit
   local c m q p
@@ -114,5 +158,6 @@ while [ $# -gt 0 ]; do case $1 in
 case $MODE in
   fetch) fetch ;;
   quick|full) fetch; checks "$LEAVES" "$SEED" "$JOBS" "$MODE" ;;
-  *) die "usage: ./reproduce.sh fetch|quick|full [--leaves N] [--seed S] [--jobs N]" ;;
+  splices) fetch; splices ;;
+  *) die "usage: ./reproduce.sh fetch|quick|full|splices [--leaves N] [--seed S] [--jobs N]" ;;
 esac

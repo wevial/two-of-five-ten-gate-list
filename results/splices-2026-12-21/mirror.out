@@ -1,0 +1,4 @@
+/pkg/data/list_100100_10_mod3.jsonl: 11599 models of 100100, each evaluated; mirrored (every input negated) they compute 001001, each evaluated: 668 circuits up to input order, gate order and polarity
+/pkg/data/list_001001_10_mod3.jsonl: 11599 models of 001001, each evaluated: 668 circuits up to input order, gate order and polarity
+in both 668, only in the mirrored first 0, only in the second 0; sets equal: True [7s]
+control, one circuit of the first removed: only in the second 1; sets equal: False

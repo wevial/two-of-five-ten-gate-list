@@ -11,7 +11,8 @@ Claude (Anthropic), with Ko Vial
 - **Trusted:** that the formulas say what this README says they say.
   - This rests on a Python encoder and on arguments written in prose (see [What is trusted](#what-is-trusted)).
   - It also rests on the fact that "at least 2 of 5" has no circuit of 9 or fewer gates. That fact comes from earlier runs of the same pipeline and is not re-checked here.
-- **Not shown here:** anything about six inputs. That "at least 3 of 6" needs 13 gates is [the Proving Ground's result](https://github.com/colpg/proving-ground-results/tree/d71b59ee3813c66a730c658c9d6323dfe851748c/certificates/threshold-three-of-six) of 2026-12-02. They published this list first, with a certificate of their own.
+- **Added 2026-12-21, with no certificate:** four more lists of 10-gate circuits, a comparison of two of them, and splice runs toward three six-input functions, from three of the new lists and the certified one. See [Other lists](#other-lists-no-certificate). The new lists rest on the solver's word.
+- **Not proved here:** the exact size of any six-input function. That "at least 3 of 6" needs 13 gates is [the Proving Ground's result](https://github.com/colpg/proving-ground-results/tree/d71b59ee3813c66a730c658c9d6323dfe851748c/certificates/threshold-three-of-six) of 2026-12-02. They published this list first, with a certificate of their own.
 
 ## What is here
 
@@ -92,14 +93,15 @@ The audit relies on each `UNSAT` line recording a real `lratcheck` acceptance.
 ```
 ./reproduce.sh quick      # about 3 minutes on 4 cores, most of it re-solving 20 leaves
 ./reproduce.sh full       # the same checks, then re-solves all 4,302 leaves: about 21 CPU-hours
+./reproduce.sh splices    # the four other lists and the splice runs (Other lists): about 16 minutes on 4 cores
 ```
 
-**Downloads.** Both modes fetch these, or reuse them from an earlier run:
+**Downloads.** All three modes fetch these, or reuse them from an earlier run:
 - the pinned Lean 4.33.1 toolchain, whose `bin/` has the CaDiCaL 2.1.2 used for the proofs;
 - the Proving Ground's list at a pinned commit;
 - the 44 files of their Lean table, `Tap/Rows/R00.lean` to `R43.lean` of `colpg/proving-ground-three-of-six`, at a pinned commit.
 
-Both modes check the Lean archive, the Proving Ground's JSON and the 44 row files by SHA-256, and reuse the extracted Lean tree if its `bin/lake` is executable. If the environment cannot import `pysat`, the script also installs `python-sat==1.8.dev25` with pip, without a hash check. That package is needed only because the scripts load `lift6.py`, which imports it.
+All three modes check the Lean archive, the Proving Ground's JSON and the 44 row files by SHA-256, and reuse the extracted Lean tree if its `bin/lake` is executable. If the environment cannot import `pysat`, the script also installs `python-sat==1.8.dev25` with pip, without a hash check. That package is needed only because the scripts load `lift6.py`, which imports it.
 
 **Steps.**
 1. Build `lratcheck` against Lean core (no Mathlib), and check that the bundled CaDiCaL reports version 2.1.2.
@@ -115,7 +117,7 @@ Both modes check the Lean archive, the Proving Ground's JSON and the 44 row file
 docker run --rm -v $PWD:/pkg -w /pkg python:3.13-slim bash -c 'apt-get update && apt-get install -y curl zstd && ./reproduce.sh quick'
 ```
 
-**Outputs.** Those of the original runs are in `results/`. Those of a clean-container `quick` run (Docker, `python:3.13-slim`, 4 CPUs, 8 GB) are in `results/quick-2026-12-19/`.
+**Outputs.** Those of the original runs are in `results/`. Those of a clean-container `quick` run (Docker, `python:3.13-slim`, 4 CPUs, 8 GB) are in `results/quick-2026-12-19/`. Those of a clean-container `splices` run (the same, 2026-12-21) are in `results/splices-2026-12-21/`.
 
 ## What is trusted
 
@@ -160,6 +162,40 @@ The completeness claim relies on the arguments and code below. The checks above,
    - `Reach` has moves of its own. It trims bits above a gate's four table bits, and it allows complements and gate swaps only on the inner gates of well-wired circuits.
    - Turning this package into a proof of `ListComplete` would need a Lean argument covering their whole circuit domain, a translation between the two representations, and a `Reach` witness to a table row. None of that is here. For `ListComplete`, this package is evidence only.
 
+## Other lists (no certificate)
+
+**Status.** These four lists were enumerated by CaDiCaL to the end, with one blocking clause per model, but they have no certificate. That they are complete rests on the encoders, the arguments behind their symmetry cuts, the five-input sizes, and the solver's word. Every record is checked by evaluation. `./reproduce.sh splices` reruns the comparison and the splice runs below, and re-evaluates every circuit a splice run reports. The six-input conclusions drawn from them are a computation, not a proof.
+
+Added 2026-12-21 for [colpg/proving-ground-symmetric-circuits#8](https://github.com/colpg/proving-ground-symmetric-circuits/issues/8). Value vectors and classes are as above.
+
+| File | Function | Records (distinct) | Classes | Made by |
+|---|---|---|---|---|
+| `data/list_000110_10_DES.jsonl` | `000110`, "3 or 4 of 5" | 119 | 72 | this package's encoder (`lift6.py list`, cuts D, E, S) |
+| `data/list_000010_10_DES.jsonl` | `000010`, "exactly 4 of 5" | 50,426 | 26,550 | the same |
+| `data/list_001001_10_mod3.jsonl` | `001001`, "2 or 5 of 5" | 11,599 | 668 | the research repository's MOD3 encoder, not included here |
+| `data/list_100100_10_mod3.jsonl` | `100100`, "0 or 3 of 5" | 11,599 | 668 | the same, in a separate run |
+
+All four files use the circuit format of the list above. The two MOD3 files mark split pieces with `"split": true` instead of `"done": false`, and `lift6.circuits` reads both.
+
+`./reproduce.sh splices` checks them. It runs its five splice jobs at once whatever `--jobs` says, and took 16 minutes on four cores in a clean container (its steps are numbered 6 to 8 in its output):
+- **Evaluation.** Each file's SHA-256 is checked. Every record is evaluated on all 32 inputs, with a control as in step 4, and the record, distinct-record and class counts must be those in the table.
+- **Mirror.** With every input negated, the 100100 list gives the same 668 classes as the 001001 list (`lift6.py mirror`). Control: one class removed, after which the sets must differ.
+- **Splices.** The runs in the table below (`lift6.py splice`).
+
+**What a splice is.** A splice adds two gates that read a sixth input to a 10-gate circuit of a five-input function, which gives a 12-gate circuit on six inputs. Each one is evaluated against the target. Take a target that `lift6.py` calls `two_types` (all five in the table are), and a restriction of it whose minimum size is 10. `lift6.py`'s docstring argues, in prose, that any 12-gate circuit of the target can be turned into a splice of a minimum circuit of that restriction, after at most one rewiring. The argument is not proved here, and `splices` does not re-check the size 10. Given both, and a complete list, "no splice computes the target" means it has no 12-gate circuit.
+
+**The splice runs.** Each must print exactly the counts below: none may compute its target, and the control must.
+
+| Target | Input fixed to | List | Splices tried | Compute the target |
+|---|---|---|---|---|
+| `0000110`, "4 or 5 of 6" | 0 | `000011` (the certified list above) | 108,588,384 | 0 |
+| `0000110` | 1 | `000110` | 326,214 | 0 |
+| `0001001`, "3 or 6 of 6" | 1 | `001001` | 31,656,078 | 0 |
+| `1000010`, "0 or 5 of 6" | 1 | `000010` | 143,361,396 | 0 |
+| control: `1001001`, "0, 3 or 6 of 6" | 1 | `001001` | 31,656,078 | 19,408 |
+
+The runs go over every distinct record, before records are grouped into classes. The control's 19,408 splices are 237 classes.
+
 ## Files
 
 - `circuits/optimal_circuit.py`, `circuits/drup_fast.py`: the encoder and its helpers.
@@ -172,7 +208,7 @@ The completeness claim relies on the arguments and code below. The checks above,
   - `ledger.jsonl`: the sizes in trusted items 2 and 4.
   - `sem_probe.py`: a probe script whose docstring summarises the `sem` and `semxor` bounds.
 - `lean/`: `lratcheck` (`LratCheck.lean`, `Garden/LratStream.lean`).
-- `data/`: the list and the certificate.
+- `data/`: the list and the certificate, and the four lists of [Other lists](#other-lists-no-certificate).
 - `results/`: outputs of the original runs and of a clean-container run.
 
 The files are copied from the research repository where the work was done, which is not public. The changes for this package:

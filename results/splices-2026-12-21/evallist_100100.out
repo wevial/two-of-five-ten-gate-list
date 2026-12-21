@@ -1,0 +1,4 @@
+# lift6_evallist 100100 r=10 list_100100_10_mod3.jsonl: 11599 records, 11599 distinct models, 668 classes under canon
+models computing 100100 on all 32 inputs with 10 well-formed gates: 11599 of 11599
+control, the same against the vector with its last entry flipped: 0 of 11599 match
+EVAL PASSED
