@@ -1,0 +1,24 @@
+# lift6_xcheck_pg2.py, 2026-12-23: Reticuli's two lists of 10-gate circuits (colpg/proving-ground-results at 1ec5e65,
+# certificates/threshold-three-of-six/; sha256 9000e56bbe4536c62b6631173176638690b8d3f2403a0250ce2b92abc482fbf4 and cfe4902c5c7e3e8122bba1efeb7bd0e42cb99197bf9ce959e505ed7a85845491, as their issue 8 comment gives) against the garden's lists
+# (the copies in this package at c4159f9, data/). Run from circuits/sym6 of a clean clone, with Python 3.13.5 and python-sat 1.9.dev15, --network none:
+$ SEM=1 python3 -B lift6_xcheck_pg2.py list_0_or_3_of_5.json 100100 0 100100 ../../data/list_100100_10_mod3.jsonl
+outside file: list_0_or_3_of_5.json {'family': 'mod3', 'n': 5, 'r': 0, 'gates': 10, 'function': '0 or 3 of 5 inputs are true', 'complete': True, 'certified': True, 'shapes': 668, 'sources': ['46693968494:mod3-opt-5-0', '46722858312:rest-mod3-opt-5-0']}
+outside: 668 listed circuits, each 100100 on all 32 inputs; 0 have a table entry no input reaches; with every completion: 668 circuits for 100100 up to input order, gate order and polarity
+garden: list_100100_10_mod3.jsonl: 11599 models, 668 circuits up to input order, gate order and polarity
+in both: 668; only in the garden's: 0; only in the outside list: 0; SETS EQUAL: True
+control, one circuit removed from the garden's side: sets equal: False
+[5.09s]
+$ SEM=1 python3 -B lift6_xcheck_pg2.py list_0_or_3_of_5.json 100100 1 001001 ../../data/list_001001_10_mod3.jsonl
+outside file: list_0_or_3_of_5.json {'family': 'mod3', 'n': 5, 'r': 0, 'gates': 10, 'function': '0 or 3 of 5 inputs are true', 'complete': True, 'certified': True, 'shapes': 668, 'sources': ['46693968494:mod3-opt-5-0', '46722858312:rest-mod3-opt-5-0']}
+outside: 668 listed circuits, each 100100 on all 32 inputs; 0 have a table entry no input reaches; with every completion, inputs negated: 668 circuits for 001001 up to input order, gate order and polarity
+garden: list_001001_10_mod3.jsonl: 11599 models, 668 circuits up to input order, gate order and polarity
+in both: 668; only in the garden's: 0; only in the outside list: 0; SETS EQUAL: True
+control, one circuit removed from the garden's side: sets equal: False
+[3.23s]
+$ SEM=1 python3 -B lift6_xcheck_pg2.py list_exactly_1_of_5.json 010000 1 000010 ../../data/list_000010_10_DES.jsonl
+outside file: list_exactly_1_of_5.json {'family': 'sym', 'n': 5, 'r': 2, 'gates': 10, 'function': 'exactly 1 of 5 inputs is true', 'complete': True, 'certified': True, 'shapes': 20716, 'sources': ['46717782856:sym-5-2-10', '46722858312:rest-sym-5-2-10']}
+outside: 20716 listed circuits, each 010000 on all 32 inputs; 5130 have a table entry no input reaches; with every completion, inputs negated: 26550 circuits for 000010 up to input order, gate order and polarity
+garden: list_000010_10_DES.jsonl: 50426 models, 26550 circuits up to input order, gate order and polarity
+in both: 26550; only in the garden's: 0; only in the outside list: 0; SETS EQUAL: True
+control, one circuit removed from the garden's side: sets equal: False
+[22.31s]

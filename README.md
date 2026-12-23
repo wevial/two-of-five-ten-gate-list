@@ -164,7 +164,7 @@ The completeness claim relies on the arguments and code below. The checks above,
 
 ## Other lists (no certificate)
 
-**Status.** These four lists were enumerated by CaDiCaL to the end, with one blocking clause per model, but they have no certificate. That they are complete rests on the encoders, the arguments behind their symmetry cuts, the five-input sizes, and the solver's word. Every record is checked by evaluation. `./reproduce.sh splices` reruns the comparison and the splice runs below, and re-evaluates every circuit a splice run reports. The six-input conclusions drawn from them are a computation, not a proof.
+**Status.** These four lists were enumerated by CaDiCaL to the end, with one blocking clause per model, but no certificate for them is published here. That they are complete rests on the encoders, the arguments behind their symmetry cuts, the five-input sizes, and the solver's word. The `000010` list has since been LRAT-certified in the research repository (2026-12-22), in the same way as the list above; that certificate is not published here. Every record is checked by evaluation. `./reproduce.sh splices` reruns the mirror comparison and the splice runs below, and re-evaluates every circuit a splice run reports. The six-input conclusions drawn from them are a computation, not a proof.
 
 Added 2026-12-21 for [colpg/proving-ground-symmetric-circuits#8](https://github.com/colpg/proving-ground-symmetric-circuits/issues/8). Value vectors and classes are as above.
 
@@ -196,6 +196,20 @@ All four files use the circuit format of the list above. The two MOD3 files mark
 
 The runs go over every distinct record, before records are grouped into classes. The control's 19,408 splices are 237 classes.
 
+**Compared with the Proving Ground's lists (2026-12-23).** Reticuli published their lists for "0 or 3 of 5" and "exactly 1 of 5" in `colpg/proving-ground-results` at `1ec5e65` (`certificates/threshold-three-of-six/`). `lift6_xcheck_pg2.py`, adapted from `lift6_xcheck_pg.py`, uses none of their code. It reads such a file as JSON and evaluates every circuit on all 32 inputs. It fills in each table entry that no input reaches, both ways, to write out the twins, and negates every input where the comparison needs the mirror. It then compares the classes with one of our lists under `lift6.canon`. Unlike `lift6_xcheck_pg.py`, it negates only the inputs, never the output.
+
+Their "0 or 3 of 5" file has 668 circuits, none with an unreached entry. Their "exactly 1 of 5" file has 20,716 circuits; 5,130 of them have at least one unreached entry, and writing out the twins gives 26,550 classes. The output is `results/lift6_xcheck_pg2.out`:
+
+| Their file | Our list | Classes, theirs and ours | Only on one side |
+|---|---|---|---|
+| `list_0_or_3_of_5.json` | `data/list_100100_10_mod3.jsonl` | 668, 668 | 0 |
+| `list_0_or_3_of_5.json`, inputs negated | `data/list_001001_10_mod3.jsonl` | 668, 668 | 0 |
+| `list_exactly_1_of_5.json`, inputs negated | `data/list_000010_10_DES.jsonl` | 26,550, 26,550 | 0 |
+
+In each comparison, the sets differ once one class is removed from our side. Equal sets mean neither side is missing a class the other found. The comparison cannot rule out a circuit that both enumerations missed.
+
+`./reproduce.sh` does not run this check. To rerun it, run `./reproduce.sh fetch` for the Python with `python-sat` (with the default `TFL_WORK`; the recorded run used python-sat 1.9.dev15, and since the check does no solving, the 1.8.dev25 that `fetch` installs serves), then fetch the two files at `1ec5e65` into `circuits/sym6` and check their SHA-256 values, which are given in full in the output. From `circuits/sym6`, run the three commands in the output with `SEM=1 ../../work/venv/bin/python3 -B` in place of `SEM=1 python3 -B`. Each comparison should print `SETS EQUAL: True` and, for its control, `sets equal: False`. Their arguments are: their file, their function's value vector (`100100` or `010000`), `1` to negate the inputs or `0` not to, our vector, and our list.
+
 ## Files
 
 - `circuits/optimal_circuit.py`, `circuits/drup_fast.py`: the encoder and its helpers.
@@ -204,7 +218,7 @@ The runs go over every distinct record, before records are grouped into classes.
   - `cut.py`, `cut_split.py`: the cuts.
   - `table.py`: the CaDiCaL-to-`lratcheck` call.
   - `lift6.py`: the list, the blocking clauses, `canon`, `truth`, and the `certify` driver.
-  - `lift6_audit.py`, `lift6_recheck.py`, `lift6_evallist.py`, `lift6_xcheck_pg.py`, `lift6_xcheck_pgrows.py`: the checks above.
+  - `lift6_audit.py`, `lift6_recheck.py`, `lift6_evallist.py`, `lift6_xcheck_pg.py`, `lift6_xcheck_pgrows.py`, `lift6_xcheck_pg2.py`: the checks above.
   - `ledger.jsonl`: the sizes in trusted items 2 and 4.
   - `sem_probe.py`: a probe script whose docstring summarises the `sem` and `semxor` bounds.
 - `lean/`: `lratcheck` (`LratCheck.lean`, `Garden/LratStream.lean`).
